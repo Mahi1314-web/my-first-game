@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All-in-One Chat & Call App</title>
+  <!-- PeerJS for Audio/Video Call -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { margin: 0; background: #0b141a; color: #e9edef; display: flex; justify-content: center; height: 100vh; }
+    .app { width: 100%; max-width: 480px; background: #111b21; display: flex; flex-direction: column; height: 100vh; border-left: 1px solid #222e35; border-right: 1px solid #222e35; position: relative; }
+    
+    /* Header */
+    .header { background: #202c33; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a3942; }
+    .header h3 { margin: 0; font-size: 16px; color: #00a884; }
+    .my-id { font-size: 12px; color: #8696a0; }
+    .btn-sm { background: #2a3942; color: #e9edef; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; margin-left: 4px; }
+    .btn-sm:hover { background: #374852; }
+
+    /* Add Contact / Connect Bar */
+    .connect-bar { padding: 8px 12px; background: #182229; display: flex; gap: 6px; border-bottom: 1px solid #222e35; }
+    .connect-bar input { flex: 1; padding: 8px 10px; border-radius: 8px; border: none; background: #2a3942; color: #fff; outline: none; }
+    .btn-primary { background: #00a884; color: #111b21; font-weight: bold; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+
+    /* Chat List */
+    .chat-list { flex: 1; overflow-y: auto; }
+    .chat-item { padding: 12px 14px; border-bottom: 1px solid #222e35; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .chat-item:hover { background: #202c33; }
+    .chat-info b { display: block; font-size: 15px; }
+    .chat-info small { color: #8696a0; font-size: 12px; }
+    .badges span { font-size: 11px; background: #2a3942; padding: 2px 6px; border-radius: 4px; margin-left: 4px; }
+
+    /* Active Chat Screen */
+    .chat-screen { position: absolute; inset: 0; background: #0b141a; display: none; flex-direction: column; z-index: 10; }
+    .chat-controls { background: #202c33; padding: 8px 10px; display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid #2a3942; }
+    .messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 78%; padding: 8px 12px; border-radius: 10px; font-size: 14px; word-wrap: break-word; }
+    .msg.me { align-self: flex-end; background: #005c4b; color: #e9edef; }
+    .msg.them { align-self: flex-start; background: #202c33; color: #e9edef; }
+    .msg img { max-width: 200px; border-radius: 8px; display: block; margin-top: 4px; }
+    .msg-time { font-size: 10px; color: #99beb7; text-align: right; margin-top: 3px; }
+
+    /* Input Bar */
+    .input-bar { background: #202c33; padding: 8px 10px; display: flex; gap: 6px; align-items: center; }
+    .input-bar input[type="text"] { flex: 1; padding: 10px; border-radius: 20px; border: none; background: #2a3942; color: #fff; outline: none; }
+    .icon-btn { background: #2a3942; color: #e9edef; border: none; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+
+    /* Modals (Lock & Call) */
+    .modal { position: absolute; inset: 0; background: rgba(11, 20, 26, 0.95); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 20; padding: 20px; text-align: center; }
+    .modal input { padding: 10px; border-radius: 8px; border: 1px solid #00a884; background: #202c33; color: #fff; text-align: center; font-size: 18px; width: 180px; margin: 12px 0; }
+    .video-box { width: 100%; max-width: 340px; position: relative; margin: 12px 0; }
+    video#remoteVideo { width: 100%; border-radius: 12px; background: #000; min-height: 220px; }
+    video#localVideo { width: 95px; border-radius: 8px; position: absolute; bottom: 10px; right: 10px; border: 2px solid #00a884; }
+    .call-actions { display: flex; gap: 14px; margin-top: 10px; }
+    .btn-end { background: #ea0038; color: #fff; border: none; padding: 10px 20px; border-radius: 24px; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Main Header -->
+  <div class="header">
+    <div>
+      <h3>ChatCode Pro</h3>
+      <div class="my-id">আমার কোড/নম্বর: <b id="myCodeDisplay">লোড হচ্ছে...</b></div>
+    </div>
+    <div>
+      <button class="btn-sm" onclick="toggleHiddenView()">🔒 Hidden (<span id="hiddenCount">0</span>)</button>
+      <button class="btn-sm" onclick="setGlobalPin()">PIN সেট</button>
+    </div>
+  </div>
+
+  <!-- Connect via Code/Number -->
+  <div class="connect-bar">
+    <input type="text" id="newTargetCode" placeholder="অন্যজনের কোড বা নম্বর লিখুন..." />
+    <button class="btn-primary" onclick="startNewChat()">চ্যাট করুন</button>
+  </div>
+
+  <!-- Chat List -->
+  <div class="chat-list" id="chatList"></div>
+
+  <!-- Active Chat Screen -->
+  <div class="chat-screen" id="chatScreen">
+    <div class="header">
+      <div>
+        <button class="btn-sm" onclick="closeChat()">⬅</button>
+        <b id="activeChatTitle" style="margin-left:6px;">User</b>
+        <small id="activeChatStatus" style="color:#00a884; margin-left:6px;"></small>
+      </div>
+      <div>
+        <button class="icon-btn" title="Audio Call" onclick="startCall(false)">📞</button>
+        <button class="icon-btn" title="Video Call" onclick="startCall(true)">📹</button>
+      </div>
+    </div>
+
+    <!-- Chat Privacy Controls: Mute, Hide, Lock -->
+    <div class="chat-controls">
+      <button class="btn-sm" id="muteBtn" onclick="toggleMute()">🔕 Mute</button>
+      <button class="btn-sm" id="hideBtn" onclick="toggleHide()">👁️ Hide</button>
+      <button class="btn-sm" id="lockBtn" onclick="toggleLock()">🔐 Lock</button>
+    </div>
+
+    <div class="messages" id="messagesBox"></div>
+
+    <div class="input-bar">
+      <input type="file" id="imagePicker" accept="image/*" style="display:none" onchange="handleImageSend(event)" />
+      <button class="icon-btn" onclick="document.getElementById('imagePicker').click()">🖼️</button>
+      <input type="text" id="messageInput" placeholder="মেসেজ লিখুন..." onkeypress="if(event.key==='Enter') sendText()" />
+      <button class="icon-btn" style="background:#00a884; color:#111b21;" onclick="sendText()">➤</button>
+    </div>
+  </div>
+
+  <!-- PIN Lock Modal -->
+  <div class="modal" id="pinModal">
+    <h3 id="pinModalTitle">PIN দিন</h3>
+    <p style="font-size:13px; color:#8696a0;">ডিফল্ট PIN: 1234</p>
+    <input type="password" id="pinInput" maxlength="6" placeholder="****" />
+    <div>
+      <button class="btn-primary" onclick="verifyPin()">নিশ্চিত করুন</button>
+      <button class="btn-sm" onclick="closePinModal()">বাতিল</button>
+    </div>
+  </div>
+
+  <!-- Audio / Video Call Modal -->
+  <div class="modal" id="callModal">
+    <h3 id="callStatusText">কল করা হচ্ছে...</h3>
+    <div class="video-box">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay muted playsinline></video>
+    </div>
+    <div class="call-actions">
+      <button class="btn-primary" id="answerCallBtn" style="display:none;" onclick="answerIncomingCall()">রিসিভ করুন</button>
+      <button class="btn-end" onclick="endCall()">কল কাটুন</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ১. ইউজার কোড বা নম্বর তৈরি ও সংরক্ষণ
+  let myCode = localStorage.getItem("my_chat_code");
+  if (!myCode) {
+    myCode = "CC-" + Math.floor(100000 + Math.random() * 900000);
+    localStorage.setItem("my_chat_code", myCode);
+  }
+  document.getElementById("myCodeDisplay").innerText = myCode;
+
+  // অ্যাপ ডেটা (লোকাল স্টোরেজে সেভ থাকবে)
+  let appPin = localStorage.getItem("app_chat_pin") || "1234";
+  let chats = JSON.parse(localStorage.getItem("all_chats_data") || "{}");
+  let activeTarget = null;
+  let showHiddenOnly = false;
+  let pendingAction = null;
+
+  // ২. PeerJS রিয়েল-টাইম কানেকশন (লাইভ চ্যাট ও কলের জন্য)
+  let peer = new Peer(myCode);
+  let activeConn = null;
+  let currentCall = null;
+  let incomingCallObj = null;
+  let localStream = null;
+
+  peer.on("open", (id) => {
+    document.getElementById("myCodeDisplay").innerText = id + " (Online)";
+  });
+
+  // অন্য কেউ মেসেজ বা ছবি পাঠালে রিসিভ করা
+  peer.on("connection", (conn) => {
+    conn.on("data", (data) => {
+      receiveIncomingData(conn.peer, data);
+    });
+  });
+
+  // ইনকামিং অডিও/ভিডিও কল রিসিভ করা
+  peer.on("call", (call) => {
+    incomingCallObj = call;
+    document.getElementById("callModal").style.display = "flex";
+    document.getElementById("callStatusText").innerText = call.peer + " থেকে কল আসছে...";
+    document.getElementById("answerCallBtn").style.display = "inline-block";
+  });
+
+  function saveChats() {
+    localStorage.setItem("all_chats_data", JSON.stringify(chats));
+    renderChatList();
+  }
+
+  function ensureChat(code) {
+    if (!chats[code]) {
+      chats[code] = { code: code, muted: false, hidden: false, locked: false, messages: [] };
+    }
+  }
+
+  // নতুন কোড দিয়ে চ্যাট শুরু
+  function startNewChat() {
+    const target = document.getElementById("newTargetCode").value.trim();
+    if (!target || target === myCode) return alert("সঠিক অন্যজনের কোড দিন!");
+    ensureChat(target);
+    saveChats();
+    document.getElementById("newTargetCode").value = "";
+    attemptOpenChat(target);
+  }
+
+  // চ্যাট লিস্ট রেন্ডার করা
+  function renderChatList() {
+    const listEl = document.getElementById("chatList");
+    listEl.innerHTML = "";
+    let hiddenCount = 0;
+
+    Object.values(chats).forEach((c) => {
+      if (c.hidden) hiddenCount++;
+      if (showHiddenOnly && !c.hidden) return;
+      if (!showHiddenOnly && c.hidden) return;
+
+      const lastMsg = c.messages[c.messages.length - 1];
+      const preview = c.locked ? "🔒 লক করা চ্যাট" : (lastMsg ? (lastMsg.type === "image" ? "📷 ছবি" : lastMsg.text) : "নতুন চ্যাট");
+
+      const div = document.createElement("div");
+      div.className = "chat-item";
+      div.onclick = () => attemptOpenChat(c.code);
+      div.innerHTML = `
+        <div class="chat-info">
+          <b>${c.code}</b>
+          <small>${preview}</small>
+        </div>
+        <div class="badges">
+          ${c.muted ? "<span>🔕</span>" : ""}
+          ${c.locked ? "<span>🔐</span>" : ""}
+          ${c.hidden ? "<span>👁️</span>" : ""}
+        </div>
+      `;
+      listEl.appendChild(div);
+    });
+
+    document.getElementById("hiddenCount").innerText = hiddenCount;
+  }
+
+  // চ্যাট খোলার আগে লক চেক করা
+  function attemptOpenChat(code) {
+    ensureChat(code);
+    if (chats[code].locked) {
+      pendingAction = () => openChatScreen(code);
+      openPinModal("লক করা চ্যাট খুলতে PIN দিন");
+    } else {
+      openChatScreen(code);
+    }
+  }
+
+  function openChatScreen(code) {
+    activeTarget = code;
+    const chat = chats[code];
+    document.getElementById("activeChatTitle").innerText = code;
+    document.getElementById("muteBtn").innerText = chat.muted ? "🔔 Unmute" : "🔕 Mute";
+    document.getElementById("hideBtn").innerText = chat.hidden ? "👁️ Unhide" : "👁️ Hide";
+    document.getElementById("lockBtn").innerText = chat.locked ? "🔓 Unlock" : "🔐 Lock";
+    document.getElementById("chatScreen").style.display = "flex";
+    renderMessages();
+  }
+
+  function closeChat() {
+    activeTarget = null;
+    document.getElementById("chatScreen").style.display = "none";
+    renderChatList();
+  }
+
+  function renderMessages() {
+    if (!activeTarget) return;
+    const box = document.getElementById("messagesBox");
+    box.innerHTML = "";
+    chats[activeTarget].messages.forEach((m) => {
+      const div = document.createElement("div");
+      div.className = "msg " + (m.sender === "me" ? "me" : "them");
+      div.innerHTML = m.type === "image"
+        ? `<img src="${m.image}" /><div class="msg-time">${m.time}</div>`
+        : `${m.text}<div class="msg-time">${m.time}</div>`;
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // টেক্সট মেসেজ পাঠানো
+  function sendText() {
+    const input = document.getElementById("messageInput");
+    const text = input.value.trim();
+    if (!text || !activeTarget) return;
+
+    const msgObj = { sender: "me", type: "text", text: text, time: getTime() };
+    chats[activeTarget].messages.push(msgObj);
+    saveChats();
+    renderMessages();
+    input.value = "";
+
+    sendOverPeer(activeTarget, { type: "text", text: text });
+  }
+
+  // ছবি পাঠানো
+  function handleImageSend(event) {
+    const file = event.target.files[0];
+    if (!file || !activeTarget) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const base64Img = e.target.result;
+      const msgObj = { sender: "me", type: "image", image: base64Img, time: getTime() };
+      chats[activeTarget].messages.push(msgObj);
+      saveChats();
+      renderMessages();
+
+      sendOverPeer(activeTarget, { type: "image", image: base64Img });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // অনলাইনে অন্য ইউজারের কাছে ডেটা পাঠানো
+  function sendOverPeer(targetCode, payload) {
+    const conn = peer.connect(targetCode);
+    conn.on("open", () => {
+      conn.send(payload);
+    });
+  }
+
+  // ইনকামিং মেসেজ বা ছবি হ্যান্ডেল করা
+  function receiveIncomingData(senderCode, data) {
+    ensureChat(senderCode);
+    const msgObj = {
+      sender: "them",
+      type: data.type,
+      text: data.text || "",
+      image: data.image || "",
+      time: getTime()
+    };
+    chats[senderCode].messages.push(msgObj);
+    saveChats();
+
+    if (activeTarget === senderCode) {
+      renderMessages();
+    } else if (!chats[senderCode].muted) {
+      // Mute না থাকলে সাউন্ড/নোটিফিকেশন এলার্ট
+      console.log("নতুন মেসেজ এসেছে: " + senderCode);
+    }
+  }
+
+  // Mute, Hide, Lock ফাংশন
+  function toggleMute() {
+    if (!activeTarget) return;
+    chats[activeTarget].muted = !chats[activeTarget].muted;
+    saveChats();
+    openChatScreen(activeTarget);
+  }
+
+  function toggleHide() {
+    if (!activeTarget) return;
+    chats[activeTarget].hidden = !chats[activeTarget].hidden;
+    saveChats();
+    closeChat();
+  }
+
+  function toggleLock() {
+    if (!activeTarget) return;
+    chats[activeTarget].locked = !chats[activeTarget].locked;
+    saveChats();
+    openChatScreen(activeTarget);
+  }
+
+  function toggleHiddenView() {
+    if (!showHiddenOnly) {
+      pendingAction = () => {
+        showHiddenOnly = true;
+        renderChatList();
+      };
+      openPinModal("Hidden চ্যাট দেখতে PIN দিন");
+    } else {
+      showHiddenOnly = false;
+      renderChatList();
+    }
+  }
+
+  // PIN সিস্টেম
+  function openPinModal(title) {
+    document.getElementById("pinModalTitle").innerText = title;
+    document.getElementById("pinInput").value = "";
+    document.getElementById("pinModal").style.display = "flex";
+  }
+
+  function closePinModal() {
+    document.getElementById("pinModal").style.display = "none";
+    pendingAction = null;
+  }
+
+  function verifyPin() {
+    const entered = document.getElementById("pinInput").value;
+    if (entered === appPin) {
+      const action = pendingAction;
+      closePinModal();
+      if (action) action();
+    } else {
+      alert("ভুল PIN!");
+    }
+  }
+
+  function setGlobalPin() {
+    const newPin = prompt("নতুন ৪ সংখ্যার PIN লিখুন:", appPin);
+    if (newPin && newPin.length >= 4) {
+      appPin = newPin;
+      localStorage.setItem("app_chat_pin", appPin);
+      alert("নতুন PIN সেট হয়েছে!");
+    }
+  }
+
+  // ৩. অডিও ও ভিডিও কল সিস্টেম
+  async function startCall(isVideo) {
+    if (!activeTarget) return;
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+      document.getElementById("localVideo").srcObject = localStream;
+      document.getElementById("callModal").style.display = "flex";
+      document.getElementById("answerCallBtn").style.display = "none";
+      document.getElementById("callStatusText").innerText = activeTarget + "-কে কল করা হচ্ছে...";
+
+      currentCall = peer.call(activeTarget, localStream);
+      currentCall.on("stream", (remoteStream) => {
+        document.getElementById("callStatusText").innerText = "কল যুক্ত হয়েছে";
+        document.getElementById("remoteVideo").srcObject = remoteStream;
+      });
+      currentCall.on("close", endCall);
+    } catch (err) {
+      alert("ক্যামেরা বা মাইক্রোফোন চালু করা যায়নি: " + err.message);
+    }
+  }
+
+  async function answerIncomingCall() {
+    if (!incomingCallObj) return;
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      document.getElementById("localVideo").srcObject = localStream;
+      document.getElementById("answerCallBtn").style.display = "none";
+      document.getElementById("callStatusText").innerText = "কল চলছে...";
+
+      incomingCallObj.answer(localStream);
+      incomingCallObj.on("stream", (remoteStream) => {
+        document.getElementById("remoteVideo").srcObject = remoteStream;
+      });
+      currentCall = incomingCallObj;
+    } catch (err) {
+      alert("কল রিসিভ করতে সমস্যা হয়েছে: " + err.message);
+    }
+  }
+
+  function endCall() {
+    if (currentCall) currentCall.close();
+    if (localStream) localStream.getTracks().forEach((track) => track.stop());
+    document.getElementById("callModal").style.display = "none";
+    document.getElementById("remoteVideo").srcObject = null;
+    document.getElementById("localVideo").srcObject = null;
+  }
+
+  function getTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // শুরুতে চ্যাট লিস্ট লোড করা
+  renderChatList();
+</script>
+</body>
+</html>
