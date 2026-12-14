@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Shadow Blade: Ninja vs Dinosaurs</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #060a12;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #gameWrap {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  }
+
+  /* TOP HUD */
+  #hud {
+    position: relative; z-index: 12;
+    width: 100%; max-width: 720px;
+    padding: 8px 12px 4px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .hud-group { display: flex; align-items: center; gap: 6px; }
+  .pill {
+    background: rgba(15, 23, 42, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    backdrop-filter: blur(8px);
+    border-radius: 12px;
+    padding: 5px 10px;
+    display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+  }
+  .label { font-size: 9px; letter-spacing: 1px; color: #94a3b8; font-weight: 800; text-transform: uppercase; }
+  .val { font-size: 15px; font-weight: 900; color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .coin-badge {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fef08a, #eab308 65%, #a16207);
+    color: #1e293b; font-size: 11px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(254, 240, 138, 0.8);
+  }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 11px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #f8fafc; font-size: 15px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .icon-btn:active { transform: scale(0.94); }
+
+  /* STATUS & REGION STRIP */
+  #statusStrip {
+    position: relative; z-index: 11;
+    width: 100%; max-width: 720px;
+    padding: 2px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  #regionBanner {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+    color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #hpRow {
+    display: flex; align-items: center; gap: 4px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px; font-weight: 800;
+  }
+
+  /* CANVAS STAGE */
+  #stageBox {
+    position: relative;
+    flex: 1;
+    width: 100%; max-width: 720px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px 10px;
+    min-height: 0;
+  }
+  canvas#gameCanvas {
+    width: 100%; height: 100%;
+    border-radius: 20px;
+    background: #0b132b;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.7);
+    display: block;
+  }
+
+  /* TOUCH CONTROLS */
+  #controls {
+    position: relative; z-index: 12;
+    width: 100%; max-width: 720px;
+    padding: 6px 18px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  }
+  .ctrl-btn {
+    width: 116px; height: 116px;
+    border-radius: 26px;
+    border: none;
+    color: #fff;
+    font-weight: 900;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer;
+    transition: transform 0.07s ease;
+  }
+  .ctrl-btn:active { transform: scale(0.93); }
+  #jumpBtn {
+    background: linear-gradient(160deg, #3b82f6, #1d4ed8);
+    box-shadow: 0 10px 26px rgba(37, 99, 235, 0.48), inset 0 2px 2px rgba(255,255,255,0.35);
+  }
+  #slashBtn {
+    background: linear-gradient(160deg, #fb7185, #e11d48);
+    box-shadow: 0 10px 26px rgba(225, 29, 72, 0.48), inset 0 2px 2px rgba(255,255,255,0.35);
+  }
+  .ctrl-arrow { font-size: 28px; line-height: 1; }
+  .ctrl-text { font-size: 13px; letter-spacing: 1.5px; }
+
+  /* OVERLAYS & LOBBY */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    background: rgba(5, 9, 20, 0.86);
+    backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px;
+  }
+  .hidden { display: none !important; }
+
+  .card {
+    width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(180deg, #16223b, #0c1324);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 24px;
+    padding: 18px;
+    box-shadow: 0 25px 65px rgba(0, 0, 0, 0.8);
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(249, 115, 22, 0.18);
+    border: 1px solid rgba(251, 146, 60, 0.45);
+    color: #fdba74;
+    font-size: 10px; font-weight: 800; letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .title {
+    margin-top: 6px;
+    font-size: 28px; font-weight: 900; letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #fde047, #fb923c, #f43f5e);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; line-height: 1.45; }
+
+  /* LOBBY PREVIEW BOX */
+  .lobby-hero {
+    margin: 12px 0;
+    padding: 12px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .hero-info { flex: 1; }
+  .hero-tag { font-size: 10px; color: #94a3b8; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; }
+  .hero-gear { font-size: 13px; font-weight: 800; color: #f8fafc; margin-top: 2px; }
+  .hero-ability { font-size: 11px; color: #38bdf8; margin-top: 3px; font-weight: 700; }
+
+  .feature-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    margin: 12px 0;
+  }
+  .feat {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    padding: 9px 6px;
+    text-align: center;
+  }
+  .feat-ic { font-size: 18px; }
+  .feat-t { font-size: 10.5px; font-weight: 800; margin-top: 3px; color: #f8fafc; }
+  .feat-d { font-size: 9.5px; color: #94a3b8; margin-top: 2px; line-height: 1.25; }
+
+  .primary-btn {
+    width: 100%;
+    padding: 14px 18px;
+    border: none; border-radius: 16px;
+    background: linear-gradient(90deg, #f59e0b, #f97316, #ef4444);
+    color: #fff; font-size: 16px; font-weight: 900; letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(249, 115, 22, 0.45);
+  }
+  .primary-btn:active { transform: scale(0.98); }
+
+  .sec-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+  .sec-btn {
+    padding: 10px 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(30, 41, 59, 0.88);
+    color: #f8fafc; font-size: 12.5px; font-weight: 800;
+    cursor: pointer;
+  }
+  .sec-btn:active { transform: scale(0.97); }
+
+  /* SHOP TABS & ITEMS */
+  .tabs { display: flex; gap: 6px; margin: 12px 0; }
+  .tab-btn {
+    flex: 1; padding: 8px 6px; border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(15, 23, 42, 0.72);
+    color: #94a3b8; font-size: 11.5px; font-weight: 800;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: rgba(249, 115, 22, 0.24);
+    border-color: #fb923c; color: #fff;
+  }
+  .shop-list { display: flex; flex-direction: column; gap: 8px; }
+  .shop-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 14px; padding: 10px 12px;
+  }
+  .shop-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
+  .shop-desc { font-size: 11px; color: #94a3b8; margin-top: 2px; line-height: 1.3; }
+  .shop-perk { font-size: 10.5px; color: #fbbf24; margin-top: 3px; font-weight: 700; }
+  .buy-btn {
+    padding: 8px 12px; border-radius: 10px; border: none;
+    font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+    background: #eab308; color: #0f172a;
+  }
+  .buy-btn.equipped { background: #16a34a; color: #fff; }
+  .buy-btn.equip { background: #2563eb; color: #fff; }
+  .buy-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill">
+        <div>
+          <div class="label">Score</div>
+          <div class="val" id="scoreVal">00000</div>
+        </div>
+        <div style="border-left:1px solid rgba(148,163,184,0.25); padding-left:8px;">
+          <div class="label">Best</div>
+          <div class="val" id="bestVal">00000</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="pill">
+        <div class="coin-badge">S</div>
+        <div class="val" id="coinVal">0</div>
+      </div>
+      <button class="icon-btn" id="lobbyBtn" title="Lobby">🏠</button>
+      <button class="icon-btn" id="soundBtn" title="Sound">🔊</button>
+    </div>
+  </div>
+
+  <div id="statusStrip">
+    <div id="regionBanner">Region 1/5 • Desert Dunes • 0m</div>
+    <div id="hpRow">❤️ <span id="hpVal">3</span></div>
+  </div>
+
+  <div id="stageBox">
+    <canvas id="gameCanvas" width="640" height="420"></canvas>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl-btn" id="jumpBtn" aria-label="Jump">
+      <span class="ctrl-arrow">↑</span>
+      <span class="ctrl-text">JUMP</span>
+    </button>
+    <button class="ctrl-btn" id="slashBtn" aria-label="Slash">
+      <span class="ctrl-arrow">⚔</span>
+      <span class="ctrl-text">SLASH</span>
+    </button>
+  </div>
+
+  <!-- MAIN LOBBY OVERLAY -->
+  <div class="overlay" id="lobbyOverlay">
+    <div class="card">
+      <div class="badge">Shadow Blade • Master Edition</div>
+      <div class="title">SHADOW BLADE</div>
+      <div class="subtitle">Cross 5 deadly regions, upgrade special-ability swords & ninja gear, grab road power-ups, and defeat the Emperor Dino Boss to rescue the Princess!</div>
+
+      <div class="lobby-hero">
+        <div class="hero-info">
+          <div class="hero-tag">Equipped Loadout</div>
+          <div class="hero-gear" id="lobbyGearText">Crimson Shadow • Shadow Katana</div>
+          <div class="hero-ability" id="lobbyAbilityText">Ability: Fast Balanced Slash (1x DMG)</div>
+        </div>
+        <canvas id="previewCanvas" width="84" height="74" style="border-radius:12px; background:#0b132b; border:1px solid rgba(148,163,184,0.2);"></canvas>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feat">
+          <div class="feat-ic">🗺️</div>
+          <div class="feat-t">5 REGIONS</div>
+          <div class="feat-d">Desert, Ice, Jungle, Storm, Citadel</div>
+        </div>
+        <div class="feat">
+          <div class="feat-ic">🗡️</div>
+          <div class="feat-t">POWER SWORDS</div>
+          <div class="feat-d">Fire Wave, Freeze & Lightning</div>
+        </div>
+        <div class="feat">
+          <div class="feat-ic">👑</div>
+          <div class="feat-t">BOSS & PRINCESS</div>
+          <div class="feat-d">Slay the Giant Dino at 1700m</div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="playBtn">▶ ENTER BATTLE</button>
+      <div class="sec-row">
+        <button class="sec-btn" id="openShopBtn">🛒 Armory & Shop</button>
+        <button class="sec-btn" id="openMapBtn">📜 Regions & Rules</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP & GEAR MODAL -->
+  <div class="overlay hidden" id="shopOverlay">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="title" style="margin-top:0; font-size:21px;">NINJA ARMORY & SHOP</div>
+        <button class="icon-btn" id="closeShopBtn">✕</button>
+      </div>
+      <div class="subtitle">Available Coins: <strong id="shopCoinText" style="color:#facc15;">0</strong></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="weapons">Swords</button>
+        <button class="tab-btn" data-tab="outfits">Outfits</button>
+        <button class="tab-btn" data-tab="items">Gear & Items</button>
+      </div>
+
+      <div class="shop-list" id="shopList"></div>
+    </div>
+  </div>
+
+  <!-- REGIONS & RULES MODAL -->
+  <div class="overlay hidden" id="mapOverlay">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="title" style="margin-top:0; font-size:21px;">5 REGIONS & BOSS GUIDE</div>
+        <button class="icon-btn" id="closeMapBtn">✕</button>
+      </div>
+      <div class="shop-list" style="margin-top:10px;">
+        <div class="shop-item"><div><div class="shop-name">1. Desert Dunes (0m – 350m)</div><div class="shop-desc">1-HP Scout Dinos & Fire Spikes. Good for farming starter coins.</div></div></div>
+        <div class="shop-item"><div><div class="shop-name">2. Frozen Road (350m – 750m)</div><div class="shop-desc">2-HP Ice-Armored Dinos. Requires 2 slashes or upgraded blade.</div></div></div>
+        <div class="shop-item"><div><div class="shop-name">3. Deep Jungle (750m – 1200m)</div><div class="shop-desc">3-HP Jungle Brutes & Flying Sky Dinos! Jump + Slash in mid-air.</div></div></div>
+        <div class="shop-item"><div><div class="shop-name">4. Storm Gale Path (1200m – 1700m)</div><div class="shop-desc">4-HP Storm Titans & heavy wind speed. Special sword abilities shine here!</div></div></div>
+        <div class="shop-item"><div><div class="shop-name">5. Dragon Citadel (1700m+ BOSS)</div><div class="shop-desc">Giant Emperor Dino Boss (60 HP). Dodging fireballs & unleashing sword waves rescues the Princess!</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY MODAL -->
+  <div class="overlay hidden" id="endOverlay">
+    <div class="card" style="text-align:center;">
+      <div class="badge" id="endBadge">MISSION ENDED</div>
+      <div class="title" id="endTitle">DEFEATED</div>
+      <div class="subtitle" id="endSub">Score: 0 • Distance: 0m</div>
+      <div style="margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+        <button class="primary-btn" id="retryBtn">↻ PLAY AGAIN</button>
+        <button class="sec-btn" id="openShopFromEndBtn">🛒 UPGRADE IN SHOP</button>
+        <button class="sec-btn" id="backLobbyBtn">🏠 MAIN LOBBY</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const pCanvas = document.getElementById("previewCanvas");
+  const pCtx = pCanvas.getContext("2d");
+
+  const scoreEl = document.getElementById("scoreVal");
+  const bestEl = document.getElementById("bestVal");
+  const coinEl = document.getElementById("coinVal");
+  const hpEl = document.getElementById("hpVal");
+  const shopCoinText = document.getElementById("shopCoinText");
+  const regionBanner = document.getElementById("regionBanner");
+
+  const lobbyOverlay = document.getElementById("lobbyOverlay");
+  const shopOverlay = document.getElementById("shopOverlay");
+  const mapOverlay = document.getElementById("mapOverlay");
+  const endOverlay = document.getElementById("endOverlay");
+  const shopList = document.getElementById("shopList");
+
+  const GROUND_Y = 342;
+  const GRAVITY = 2350;
+  const JUMP_VEL = -780;
+
+  const REGIONS = [
+    { name: "Desert Dunes", skyTop: "#1a1025", skyBot: "#4c2a1e", ground: "#854d27", accent: "#fb923c", startDist: 0, hpBase: 1, dinoColor: "#4ade80" },
+    { name: "Frozen Road", skyTop: "#0a1d36", skyBot: "#1e4976", ground: "#6488a8", accent: "#7dd3fc", startDist: 350, hpBase: 2, dinoColor: "#38bdf8" },
+    { name: "Deep Jungle", skyTop: "#071f19", skyBot: "#144536", ground: "#2d5a3c", accent: "#4ade80", startDist: 750, hpBase: 3, dinoColor: "#22c55e" },
+    { name: "Storm Gale Path", skyTop: "#141029", skyBot: "#2e2054", ground: "#3d3559", accent: "#c084fc", startDist: 1200, hpBase: 4, dinoColor: "#c084fc" },
+    { name: "Dragon Citadel", skyTop: "#240b15", skyBot: "#521624", ground: "#4a1c26", accent: "#fb7185", startDist: 1700, hpBase: 5, dinoColor: "#f43f5e" }
+  ];
+
+  const SHOP_DATA = {
+    weapons: [
+      {
+        id: "steel", name: "Shadow Katana", price: 0, dmg: 1, length: 58,
+        color: "#f8fafc", glow: "#38bdf8", ability: "none",
+        desc: "Long razor-sharp steel katana.",
+        perk: "Ability: Clean Wide Slash (1x DMG)"
+      },
+      {
+        id: "sunfire", name: "Sunfire Blade", price: 90, dmg: 2, length: 68,
+        color: "#fef08a", glow: "#f97316", ability: "firewave",
+        desc: "Blazing longsword forged in desert fire.",
+        perk: "Special Ability: Launches a Fire Wave forward (2x DMG)"
+      },
+      {
+        id: "frost", name: "Frostbite Glaive", price: 180, dmg: 3, length: 74,
+        color: "#e0f2fe", glow: "#38bdf8", ability: "freeze",
+        desc: "Glacial pole-blade that chills armored dinos.",
+        perk: "Special Ability: Freezes & slows hit dinos + Piercing Ice Wave (3x DMG)"
+      },
+      {
+        id: "dragon", name: "Dragon Slayer", price: 320, dmg: 5, length: 82,
+        color: "#fae8ff", glow: "#e879f9", ability: "lightning",
+        desc: "Mythic oversized greatsword of the ancient shinobi.",
+        perk: "Special Ability: Twin Lightning Arc + Heavy Boss Breaker (5x DMG)"
+      }
+    ],
+    outfits: [
+      {
+        id: "crimson", name: "Crimson Shadow", price: 0,
+        scarf: "#ef4444", suit: "#1e293b", eye: "#38bdf8", bonusHp: 0, coinMult: 1,
+        desc: "Classic midnight ninja suit with flowing red scarf.",
+        perk: "Standard agility & balance"
+      },
+      {
+        id: "cobalt", name: "Storm Cobalt", price: 80,
+        scarf: "#38bdf8", suit: "#0f172a", eye: "#fde047", bonusHp: 1, coinMult: 1,
+        desc: "Reinforced storm-weave shinobi armor.",
+        perk: "Passive: +1 Max Heart (Start with 4 Hearts)"
+      },
+      {
+        id: "emerald", name: "Jade Viper", price: 160,
+        scarf: "#22c55e", suit: "#132a1e", eye: "#4ade80", bonusHp: 1, coinMult: 1.5,
+        desc: "Master hunter attire from the Deep Jungle.",
+        perk: "Passive: +1 Heart & +50% Bonus Coins"
+      },
+      {
+        id: "gold", name: "Emperor Shinobi", price: 280,
+        scarf: "#facc15", suit: "#27172a", eye: "#fb7185", bonusHp: 2, coinMult: 2,
+        desc: "Royal golden-scarf armor built to slay the Boss.",
+        perk: "Passive: +2 Hearts & 2x Double Coins"
+      }
+    ],
+    items: [
+      { id: "shield", name: "Guardian Shield", price: 50, kind: "shield", desc: "Energy barrier that blocks 1 hit.", perk: "Auto-equips at battle start" },
+      { id: "magnet", name: "Coin Magnet", price: 70, kind: "magnet", desc: "Pulls all nearby coins straight to you for 15s.", perk: "Auto-activates on run start" },
+      { id: "potion", name: "Vitality Elixir", price: 90, kind: "potion", desc: "Restores +2 Hearts automatically when low.", perk: "Emergency auto-heal in battle" },
+      { id: "rage", name: "Shinobi Rage Scroll", price: 120, kind: "rage", desc: "Starts run with +250 score & double slash speed for 15s.", perk: "High-speed opening burst" }
+    ]
+  };
+
+  let save = {
+    best: Number(localStorage.getItem("sb2_best") || 0),
+    coins: Number(localStorage.getItem("sb2_coins") || 100),
+    outfit: localStorage.getItem("sb2_outfit") || "crimson",
+    weapon: localStorage.getItem("sb2_weapon") || "steel",
+    owned: JSON.parse(localStorage.getItem("sb2_owned") || '["crimson","steel"]'),
+    consumables: JSON.parse(localStorage.getItem("sb2_cons") || '{"shield":1,"magnet":1,"potion":0,"rage":0}'),
+    sound: localStorage.getItem("sb2_sound") !== "off"
+  };
+
+  function persist() {
+    localStorage.setItem("sb2_best", save.best);
+    localStorage.setItem("sb2_coins", save.coins);
+    localStorage.setItem("sb2_outfit", save.outfit);
+    localStorage.setItem("sb2_weapon", save.weapon);
+    localStorage.setItem("sb2_owned", JSON.stringify(save.owned));
+    localStorage.setItem("sb2_cons", JSON.stringify(save.consumables));
+    localStorage.setItem("sb2_sound", save.sound ? "on" : "off");
+    syncHud();
+  }
+
+  function currentOutfit() {
+    return SHOP_DATA.outfits.find(o => o.id === save.outfit) || SHOP_DATA.outfits[0];
+  }
+  function currentWeapon() {
+    return SHOP_DATA.weapons.find(w => w.id === save.weapon) || SHOP_DATA.weapons[0];
+  }
+
+  function syncHud() {
+    scoreEl.textContent = String(Math.floor(score)).padStart(5, "0");
+    bestEl.textContent = String(Math.floor(save.best)).padStart(5, "0");
+    coinEl.textContent = String(save.coins);
+    shopCoinText.textContent = String(save.coins);
+    hpEl.textContent = String(Math.max(0, player.hp));
+    document.getElementById("soundBtn").textContent = save.sound ? "🔊" : "🔇";
+
+    const out = currentOutfit();
+    const wpn = currentWeapon();
+    document.getElementById("lobbyGearText").textContent = `${out.name} • ${wpn.name}`;
+    document.getElementById("lobbyAbilityText").textContent = wpn.perk;
+  }
+
+  let audioCtx = null;
+  function beep(freq, dur, type = "triangle", gainVal = 0.07) {
+    if (!save.sound) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  let mode = "lobby"; // lobby | playing | boss | ended
+  let score = 0;
+  let distance = 0;
+  let runCoins = 0;
+  let spawnTimer = 0;
+  let coinTimer = 0;
+  let pickupTimer = 0;
+  let bossSpawned = false;
+
+  const player = {
+    x: 88, y: GROUND_Y, w: 34, h: 50,
+    vy: 0, jumps: 0, maxJumps: 2,
+    hp: 3, maxHp: 3,
+    slashTimer: 0, slashCd: 0,
+    shield: false, magnetTimer: 0, rageTimer: 0, invuln: 0,
+    scarfWave: 0
+  };
+
+  let obstacles = [];
+  let projectiles = [];
+  let bossShots = [];
+  let coins = [];
+  let pickups = [];
+  let sparks = [];
+  let boss = null;
+
+  function getRegion() {
+    for (let i = REGIONS.length - 1; i >= 0; i--) {
+      if (distance >= REGIONS[i].startDist) return { idx: i, data: REGIONS[i] };
+    }
+    return { idx: 0, data: REGIONS[0] };
+  }
+
+  function startRun() {
+    const out = currentOutfit();
+    player.maxHp = 3 + out.bonusHp;
+    player.hp = player.maxHp;
+
+    score = save.consumables.rage > 0 ? 250 : 0;
+    player.rageTimer = save.consumables.rage > 0 ? 15 : 0;
+    if (save.consumables.rage > 0) save.consumables.rage--;
+
+    player.shield = save.consumables.shield > 0;
+    if (player.shield) save.consumables.shield--;
+
+    player.magnetTimer = save.consumables.magnet > 0 ? 15 : 0;
+    if (player.magnetTimer > 0) save.consumables.magnet--;
+
+    distance = 0;
+    runCoins = 0;
+    spawnTimer = 0.85;
+    coinTimer = 1.0;
+    pickupTimer = 4.2;
+    bossSpawned = false;
+    boss = null;
+
+    player.x = 88;
+    player.y = GROUND_Y;
+    player.vy = 0;
+    player.jumps = 0;
+    player.slashTimer = 0;
+    player.slashCd = 0;
+    player.invuln = 0.8;
+
+    obstacles = [];
+    projectiles = [];
+    bossShots = [];
+    coins = [];
+    pickups = [];
+    sparks = [];
+
+    lobbyOverlay.classList.add("hidden");
+    shopOverlay.classList.add("hidden");
+    mapOverlay.classList.add("hidden");
+    endOverlay.classList.add("hidden");
+    mode = "playing";
+    persist();
+  }
+
+  function jumpAction() {
+    if (mode !== "playing" && mode !== "boss") return;
+    if (player.jumps < player.maxJumps) {
+      player.vy = JUMP_VEL * (player.jumps === 1 ? 0.92 : 1);
+      player.jumps++;
+      beep(player.jumps === 1 ? 430 : 600, 0.12, "sine");
+      spawnBurst(player.x + 14, player.y, "#fde047", 7);
+    }
+  }
+
+  function slashAction() {
+    if (mode !== "playing" && mode !== "boss") return;
+    if (player.slashCd > 0) return;
+
+    const wpn = currentWeapon();
+    player.slashTimer = 0.2;
+    player.slashCd = player.rageTimer > 0 ? 0.14 : 0.24;
+    beep(230, 0.1, "sawtooth", 0.06);
+
+    // Wide melee reach matching bigger blade
+    const hitBox = {
+      x: player.x + 10,
+      y: player.y - player.h - 22,
+      w: 58 + wpn.length * 0.75,
+      h: player.h + 32
+    };
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const ob = obstacles[i];
+      if (ob.isDino && overlap(hitBox, ob)) {
+        damageDino(ob, i, wpn.dmg, wpn.ability);
+      }
+    }
+
+    if (boss && overlap(hitBox, boss)) {
+      damageBoss(wpn.dmg, wpn.ability);
+    }
+
+    // Special sword abilities launch energy waves!
+    if (wpn.ability === "firewave") {
+      projectiles.push({
+        x: player.x + 58, y: player.y - 34, w: 32, h: 24,
+        vx: 520, dmg: 2, color: "#f97316", kind: "fire", life: 1.1
+      });
+    } else if (wpn.ability === "freeze") {
+      projectiles.push({
+        x: player.x + 62, y: player.y - 38, w: 36, h: 28,
+        vx: 560, dmg: 2, color: "#38bdf8", kind: "freeze", life: 1.2
+      });
+    } else if (wpn.ability === "lightning") {
+      projectiles.push({
+        x: player.x + 66, y: player.y - 44, w: 46, h: 36,
+        vx: 640, dmg: 4, color: "#e879f9", kind: "lightning", life: 1.3
+      });
+    }
+
+    persist();
+  }
+
+  function damageDino(ob, index, dmg, ability) {
+    ob.hp -= dmg;
+    ob.flash = 0.14;
+    if (ability === "freeze") ob.slowTimer = 2.5;
+    spawnBurst(ob.x + ob.w / 2, ob.y + ob.h / 2, currentWeapon().glow, 10);
+
+    if (ob.hp <= 0) {
+      const coinGain = Math.ceil((2 + ob.maxHp) * currentOutfit().coinMult);
+      score += ob.maxHp * 35;
+      runCoins += coinGain;
+      save.coins += coinGain;
+      obstacles.splice(index, 1);
+      beep(680, 0.14, "triangle");
+    }
+  }
+
+  function damageBoss(dmg, ability) {
+    if (!boss) return;
+    boss.hp -= dmg;
+    boss.flash = 0.14;
+    if (ability === "freeze") boss.slowTimer = 1.6;
+    spawnBurst(boss.x + 28, boss.y + boss.h / 2, "#f43f5e", 14);
+    if (boss.hp <= 0) {
+      const bonus = Math.ceil(120 * currentOutfit().coinMult);
+      score += 2000;
+      runCoins += bonus;
+      save.coins += bonus;
+      boss = null;
+      beep(920, 0.4, "triangle", 0.1);
+      finishRun(true);
+    }
+  }
+
+  function overlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function spawnBurst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      sparks.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 280,
+        vy: -Math.random() * 240 - 40,
+        life: 0.35 + Math.random() * 0.2,
+        color
+      });
+    }
+  }
+
+  function spawnObstacle() {
+    const reg = getRegion();
+    const distBonus = Math.floor(distance / 450);
+    const roll = Math.random();
+
+    if (roll < 0.52) {
+    // Ground Dinosaur (scales with region & distance)
+      const hp = reg.data.hpBase + distBonus;
+      const sizeScale = Math.min(1.35, 1 + (hp - 1) * 0.06);
+      const w = Math.round(46 * sizeScale);
+      const h = Math.round(42 * sizeScale);
+      obstacles.push({
+        isDino: true, flying: false,
+        x: canvas.width + 20,
+        y: GROUND_Y - h,
+        w, h,
+        hp, maxHp: hp,
+        flash: 0, slowTimer: 0,
+        color: reg.data.dinoColor
+      });
+    } else if (roll < 0.78 && reg.idx >= 1) {
+      // Flying Dino in Region 2+
+      const hp = Math.max(1, reg.data.hpBase - 1 + distBonus);
+      obstacles.push({
+        isDino: true, flying: true,
+        x: canvas.width + 20,
+        y: GROUND_Y - (Math.random() < 0.5 ? 95 : 135),
+        w: 44, h: 30,
+        hp, maxHp: hp,
+        flash: 0, slowTimer: 0,
+        color: "#fb923c"
+      });
+    } else {
+      // Road Spike Trap
+      obstacles.push({
+        isDino: false, flying: false,
+        x: canvas.width + 20,
+        y: GROUND_Y - 24,
+        w: 32, h: 24,
+        hp: 999, maxHp: 999,
+        flash: 0, slowTimer: 0
+      });
+    }
+  }
+
+  function spawnCoins() {
+    const baseY = GROUND_Y - (Math.random() < 0.5 ? 38 : 96);
+    for (let i = 0; i < 4; i++) {
+      coins.push({
+        x: canvas.width + 20 + i * 30,
+        y: baseY - Math.sin(i * 0.85) * 16,
+        r: 10
+      });
+    }
+  }
+
+  function spawnPickup() {
+    const types = ["shield", "magnet", "heal", "rage"];
+    const t = types[Math.floor(Math.random() * types.length)];
+    pickups.push({
+      type: t,
+      x: canvas.width + 25,
+      y: GROUND_Y - 72,
+      r: 14
+    });
+  }
+
+  function spawnBoss() {
+    bossSpawned = true;
+    mode = "boss";
+    obstacles = [];
+    boss = {
+      x: canvas.width - 155,
+      y: GROUND_Y - 122,
+      w: 120, h: 122,
+      hp: 60, maxHp: 60,
+      dir: -1,
+      flash: 0, slowTimer: 0,
+      atkTimer: 1.6
+    };
+  }
+
+  function hurtPlayer() {
+    if (player.invuln > 0) return;
+    if (player.shield) {
+      player.shield = false;
+      player.invuln = 1.2;
+      spawnBurst(player.x + 16, player.y - 24, "#38bdf8", 16);
+      beep(310, 0.2, "square", 0.06);
+      return;
+    }
+
+    player.hp--;
+    player.invuln = 1.25;
+    spawnBurst(player.x + 16, player.y - 24, "#ef4444", 14);
+    beep(160, 0.25, "sawtooth", 0.09);
+
+    // Auto-use Vitality Elixir if owned
+    if (player.hp <= 1 && save.consumables.potion > 0) {
+      save.consumables.potion--;
+      player.hp = Math.min(player.maxHp, player.hp + 2);
+      spawnBurst(player.x + 16, player.y - 30, "#4ade80", 16);
+      beep(620, 0.22, "triangle");
+    }
+
+    syncHud();
+    if (player.hp <= 0) {
+      finishRun(false);
+    }
+  }
+
+  function finishRun(victory) {
+    mode = "ended";
+    if (score > save.best) save.best = Math.floor(score);
+    persist();
+    document.getElementById("endBadge").textContent = victory ? "👑 PRINCESS RESCUED!" : "MISSION ENDED";
+    document.getElementById("endTitle").textContent = victory ? "VICTORY!" : "DEFEATED";
+    document.getElementById("endSub").textContent =
+      `Score: ${Math.floor(score)} • Distance: ${Math.floor(distance)}m • Coins Earned: +${runCoins}`;
+    endOverlay.classList.remove("hidden");
+  }
+
+  let lastTime = performance.now();
+  function update(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    const reg = getRegion();
+    const baseSpeed = 265 + Math.min(distance * 0.13, 210);
+    const speed = baseSpeed * (player.rageTimer > 0 ? 1.18 : 1) * (mode === "lobby" ? 0.35 : 1);
+
+    player.scarfWave += dt * 12;
+    if (player.slashTimer > 0) player.slashTimer -= dt;
+    if (player.slashCd > 0) player.slashCd -= dt;
+    if (player.invuln > 0) player.invuln -= dt;
+    if (player.magnetTimer > 0) player.magnetTimer -= dt;
+    if (player.rageTimer > 0) player.rageTimer -= dt;
+
+    if (mode === "playing" || mode === "boss") {
+      if (mode === "playing") distance += speed * dt * 0.062;
+      score += speed * dt * 0.09;
+      if (score > save.best) save.best = Math.floor(score);
+
+      player.vy += GRAVITY * dt;
+      player.y += player.vy * dt;
+      if (player.y >= GROUND_Y) {
+        player.y = GROUND_Y;
+        player.vy = 0;
+        player.jumps = 0;
+      }
+
+      if (mode === "playing" && distance >= 1700 && !bossSpawned) {
+        spawnBoss();
+      }
+
+      if (mode === "playing") {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+          spawnTimer = Math.max(0.72, 1.52 - distance * 0.00032);
+        }
+
+        coinTimer -= dt;
+        if (coinTimer <= 0) {
+          spawnCoins();
+          coinTimer = 1.5 + Math.random() * 0.7;
+        }
+
+        pickupTimer -= dt;
+        if (pickupTimer <= 0) {
+          spawnPickup();
+          pickupTimer = 6.0 + Math.random() * 3;
+        }
+      }
+
+      // Update Projectiles (Sword Special Abilities)
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.life -= dt;
+        let hit = false;
+
+        for (let j = obstacles.length - 1; j >= 0; j--) {
+          const ob = obstacles[j];
+          if (ob.isDino && overlap(pr, ob)) {
+            damageDino(ob, j, pr.dmg, pr.kind);
+            if (pr.kind !== "lightning") { hit = true; break; }
+          }
+        }
+        if (!hit && boss && overlap(pr, boss)) {
+          damageBoss(pr.dmg, pr.kind);
+          hit = true;
+        }
+        if (hit || pr.life <= 0 || pr.x > canvas.width + 60) {
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Update Obstacles & Dinos
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        const slowFactor = ob.slowTimer > 0 ? 0.48 : 1;
+        if (ob.slowTimer > 0) ob.slowTimer -= dt;
+        ob.x -= speed * slowFactor * dt;
+        if (ob.flash > 0) ob.flash -= dt;
+
+        const pBox = { x: player.x + 7, y: player.y - player.h + 7, w: player.w - 14, h: player.h - 10 };
+        if (overlap(pBox, ob)) {
+          hurtPlayer();
+          if (mode === "ended") break;
+        }
+        if (ob.x + ob.w < -50) obstacles.splice(i, 1);
+      }
+
+      // Update Coins
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        if (player.magnetTimer > 0) {
+          const dx = (player.x + 16) - c.x;
+          const dy = (player.y - 24) - c.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 260) {
+            c.x += (dx / dist) * 480 * dt;
+            c.y += (dy / dist) * 480 * dt;
+          } else {
+            c.x -= speed * dt;
+          }
+        } else {
+          c.x -= speed * dt;
+        }
+
+        if (Math.hypot((player.x + 16) - c.x, (player.y - 24) - c.y) < c.r + 22) {
+          const gain = Math.ceil(1 * currentOutfit().coinMult);
+          score += 15;
+          runCoins += gain;
+          save.coins += gain;
+          beep(780, 0.06, "sine", 0.04);
+          coins.splice(i, 1);
+          continue;
+        }
+        if (c.x < -30) coins.splice(i, 1);
+      }
+
+      // Update Road Pickups
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.x -= speed * dt;
+        if (Math.hypot((player.x + 16) - pk.x, (player.y - 24) - pk.y) < pk.r + 24) {
+          if (pk.type === "shield") player.shield = true;
+          if (pk.type === "magnet") player.magnetTimer = 12;
+          if (pk.type === "heal") player.hp = Math.min(player.maxHp, player.hp + 1);
+          if (pk.type === "rage") player.rageTimer = 10;
+          spawnBurst(pk.x, pk.y, "#4ade80", 12);
+          beep(650, 0.15, "triangle");
+          pickups.splice(i, 1);
+          continue;
+        }
+        if (pk.x < -30) pickups.splice(i, 1);
+      }
+
+      // Boss AI
+      if (boss) {
+        if (boss.flash > 0) boss.flash -= dt;
+        const bSlow = boss.slowTimer > 0 ? 0.5 : 1;
+        if (boss.slowTimer > 0) boss.slowTimer -= dt;
+
+        boss.x += boss.dir * 70 * bSlow * dt;
+        if (boss.x < canvas.width - 240) boss.dir = 1;
+        if (boss.x > canvas.width - 135) boss.dir = -1;
+
+        boss.atkTimer -= dt * bSlow;
+        if (boss.atkTimer <= 0) {
+          boss.atkTimer = 1.75;
+          if (Math.random() < 0.55) {
+            bossShots.push({
+              x: boss.x, y: GROUND_Y - (Math.random() < 0.5 ? 36 : 86),
+              r: 12, vx: -340
+            });
+          } else {
+            obstacles.push({
+              isDino: true, flying: false,
+              x: boss.x, y: GROUND_Y - 36, w: 38, h: 36,
+              hp: 2, maxHp: 2, flash: 0, slowTimer: 0, color: "#fb7185"
+            });
+          }
+        }
+      }
+
+      for (let i = bossShots.length - 1; i >= 0; i--) {
+        const bs = bossShots[i];
+        bs.x += bs.vx * dt;
+        if (Math.hypot((player.x + 16) - bs.x, (player.y - 24) - bs.y) < bs.r + 16) {
+          bossShots.splice(i, 1);
+          hurtPlayer();
+          continue;
+        }
+        if (bs.x < -30) bossShots.splice(i, 1);
+      }
+
+      regionBanner.textContent = mode === "boss"
+        ? `👑 EMPEROR DINO BOSS • HP ${Math.max(0, boss ? boss.hp : 0)} / 60`
+        : `Region ${reg.idx + 1}/5 • ${reg.data.name} • ${Math.floor(distance)}m / 1700m`;
+      syncHud();
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 520 * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) sparks.splice(i, 1);
+    }
+
+    render(reg.data);
+    renderPreview();
+    requestAnimationFrame(update);
+  }
+
+  function render(regData) {
+  const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, regData.skyTop);
+    grad.addColorStop(1, regData.skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+    // Moon & Stars
+    ctx.fillStyle = "rgba(254, 249, 195, 0.9)";
+    ctx.beginPath();
+    ctx.arc(510, 86, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.68)";
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 73 - distance * 0.45) % canvas.width + canvas.width) % canvas.width;
+      const sy = 24 + ((i * 37) % 145);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+
+    // Distant Mountains
+    ctx.fillStyle = "rgba(15, 23, 42, 0.44)";
+    for (let i = 0; i < 4; i++) {
+      const mx = ((i * 220 - distance * 1.1) % (canvas.width + 240) + (canvas.width + 240)) % (canvas.width + 240) - 120;
+      ctx.beginPath();
+      ctx.moveTo(mx, GROUND_Y);
+      ctx.lineTo(mx + 110, GROUND_Y - 125);
+      ctx.lineTo(mx + 220, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Ground
+    ctx.fillStyle = regData.ground;
+    ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+    ctx.fillStyle = regData.accent;
+    ctx.fillRect(0, GROUND_Y, canvas.width, 3);
+
+    // Road Dashes
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    for (let i = 0; i < 8; i++) {
+      const dx = ((i * 105 - distance * 7) % (canvas.width + 100) + (canvas.width + 100)) % (canvas.width + 100) - 50;
+      ctx.fillRect(dx, GROUND_Y + 26, 42, 4);
+    }
+
+    // Coins
+    for (const c of coins) {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Road Pickups
+    for (const pk of pickups) {
+      ctx.fillStyle = pk.type === "shield" ? "#38bdf8" : pk.type === "magnet" ? "#f43f5e" : pk.type === "rage" ? "#facc15" : "#4ade80";
+      ctx.beginPath();
+      ctx.arc(pk.x, pk.y, pk.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pk.type === "shield" ? "S" : pk.type === "magnet" ? "M" : pk.type === "rage" ? "⚡" : "+", pk.x, pk.y + 1);
+    }
+
+    // Obstacles & Dinos
+    for (const ob of obstacles) {
+      if (ob.isDino) {
+        const col = ob.flash > 0 ? "#ffffff" : (ob.slowTimer > 0 ? "#7dd3fc" : ob.color);
+        drawDino(ob.x, ob.y, ob.w, ob.h, col, ob.flying);
+        if (ob.maxHp > 1) {
+          ctx.fillStyle = "rgba(15,23,42,0.75)";
+          ctx.fillRect(ob.x, ob.y - 10, ob.w, 5);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(ob.x, ob.y - 10, ob.w * Math.max(0, ob.hp / ob.maxHp), 5);
+        }
+      } else {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.moveTo(ob.x, ob.y + ob.h);
+        ctx.lineTo(ob.x + ob.w * 0.5, ob.y);
+        ctx.lineTo(ob.x + ob.w, ob.y + ob.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Sword Energy Waves
+    for (const pr of projectiles) {
+      ctx.strokeStyle = pr.color;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y + pr.h / 2, pr.h * 0.75, -1.1, 1.1);
+      ctx.stroke();
+    }
+
+    // Boss Fireballs
+    for (const bs of bossShots) {
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.arc(bs.x, bs.y, bs.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(bs.x, bs.y, bs.r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Emperor Boss & Captive Princess
+    if (boss) {
+      drawDino(boss.x, boss.y, boss.w, boss.h, boss.flash > 0 ? "#ffffff" : "#dc2626", false);
+      ctx.fillStyle = "rgba(15,23,42,0.8)";
+      ctx.fillRect(boss.x, boss.y - 16, boss.w, 8);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(boss.x, boss.y - 16, boss.w * Math.max(0, boss.hp / boss.maxHp), 8);
+
+      // Princess with Crown at far right
+      const prX = canvas.width - 24;
+      ctx.fillStyle = "#f472b6";
+      ctx.beginPath();
+      ctx.moveTo(prX - 10, GROUND_Y);
+      ctx.lineTo(prX, GROUND_Y - 28);
+      ctx.lineTo(prX + 10, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(prX, GROUND_Y - 34, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(prX - 6, GROUND_Y - 46, 12, 5);
+    }
+
+    // Ninja Player
+    if (player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0) {
+      drawNinja(ctx, player.x, player.y, 1);
+    }
+
+    // Sparks
+    for (const sp of sparks) {
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(sp.x - 3, sp.y - 3, 6, 6);
+    }
+  }
+
+  function renderPreview() {
+    pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+    drawNinja(pCtx, 24, 62, 1.0);
+  }
+
+  function drawNinja(c, px, py, scale) {
+    const out = currentOutfit();
+    const wpn = currentWeapon();
+
+    c.save();
+    c.translate(px, py);
+    c.scale(scale, scale);
+
+    // Flowing Scarf
+    c.strokeStyle = out.scarf;
+    c.lineWidth = 7;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(10, -35);
+    c.quadraticCurveTo(
+      -12, -37 + Math.sin(player.scarfWave) * 7,
+      -26, -28 + Math.cos(player.scarfWave) * 8
+    );
+    c.stroke();
+
+    // Running Legs
+    const legSwing = Math.sin(distance * 0.45) * 7;
+    c.strokeStyle = out.suit;
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(13, -16);
+    c.lineTo(13 + legSwing, 0);
+    c.moveTo(20, -16);
+    c.lineTo(20 - legSwing, 0);
+    c.stroke();
+
+    // Torso
+    c.fillStyle = out.suit;
+    c.fillRect(8, -35, 16, 21);
+
+    // Head
+    c.beginPath();
+    c.arc(16, -41, 10, 0, Math.PI * 2);
+    c.fill();
+
+    // Glowing Eye
+    c.fillStyle = out.eye;
+    c.fillRect(18, -43, 6, 3);
+
+    // LARGE SWORD BLADE (scales with chosen weapon length)
+    const tipX = 20 + wpn.length * 0.72;
+    const tipY = -24 - wpn.length * 0.42;
+
+    c.strokeStyle = wpn.glow;
+    c.lineWidth = 9;
+    c.beginPath();
+    c.moveTo(20, -24);
+    c.lineTo(tipX, tipY);
+    c.stroke();
+
+    c.strokeStyle = wpn.color;
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(20, -24);
+    c.lineTo(tipX, tipY);
+    c.stroke();
+
+    // Sword Hilt Guard
+    c.strokeStyle = "#facc15";
+    c.lineWidth = 3.5;
+    c.beginPath();
+    c.moveTo(23, -20);
+    c.lineTo(28, -29);
+    c.stroke();
+
+    // Big Slash Arc
+    if (player.slashTimer > 0 && c === ctx) {
+      c.strokeStyle = wpn.glow;
+      c.lineWidth = 10;
+      c.beginPath();
+      c.arc(38, -28, 36 + wpn.length * 0.35, -1.1, 0.95);
+      c.stroke();
+    }
+
+    // Shield Bubble
+    if (player.shield && c === ctx) {
+      c.strokeStyle = "rgba(56, 189, 248, 0.88)";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(16, -25, 32, 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    c.restore();
+  }
+
+  function drawDino(x, y, w, h, color, flying) {
+    ctx.fillStyle = color;
+    if (flying) {
+      const wingY = Math.sin(distance * 0.5) * 10;
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.2, y + h * 0.5);
+      ctx.lineTo(x + w * 0.55, y - 8 + wingY);
+      ctx.lineTo(x + w * 0.85, y + h * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(x + w * 0.15, y + h * 0.35, w * 0.7, h * 0.32);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(x + w * 0.22, y + h * 0.42, 4, 4);
+      return;
+    }
+
+    // Tail
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.75, y + h * 0.55);
+    ctx.lineTo(x + w + 14, y + h * 0.42);
+    ctx.lineTo(x + w * 0.75, y + h * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    // Body & Head
+    ctx.fillRect(x + w * 0.25, y + h * 0.35, w * 0.55, h * 0.42);
+    ctx.fillRect(x, y, w * 0.52, h * 0.42);
+
+    // Eye
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x + w * 0.12, y + h * 0.1, w * 0.1, h * 0.1);
+
+    // Legs
+    const step = Math.sin(distance * 0.4) * 5;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + w * 0.32 + step, y + h * 0.75, w * 0.14, h * 0.25);
+    ctx.fillRect(x + w * 0.62 - step, y + h * 0.75, w * 0.14, h * 0.25);
+  }
+
+  // SHOP UI
+  let activeTab = "weapons";
+  function renderShop() {
+    shopCoinText.textContent = String(save.coins);
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.tab === activeTab);
+    });
+    shopList.innerHTML = "";
+
+    SHOP_DATA[activeTab].forEach(item => {
+      const row = document.createElement("div");
+      row.className = "shop-item";
+
+      let btnHtml = "";
+      if (activeTab === "weapons" || activeTab === "outfits") {
+        const owned = save.owned.includes(item.id);
+        const eq = (activeTab === "weapons" ? save.weapon : save.outfit) === item.id;
+        btnHtml = eq
+          ? `<button class="buy-btn equipped">EQUIPPED</button>`
+          : owned
+            ? `<button class="buy-btn equip" data-act="equip-${activeTab}" data-id="${item.id}">EQUIP</button>`
+            : `<button class="buy-btn" ${save.coins < item.price ? "disabled" : ""} data-act="buy-${activeTab}" data-id="${item.id}">🪙 ${item.price}</button>`;
+      } else {
+        const count = save.consumables[item.kind] || 0;
+        btnHtml = `<button class="buy-btn" ${save.coins < item.price ? "disabled" : ""} data-act="buy-item" data-id="${item.id}">🪙 ${item.price} (${count})</button>`;
+      }
+
+      row.innerHTML = `
+        <div>
+          <div class="shop-name">${item.name}</div>
+          <div class="shop-desc">${item.desc}</div>
+          <div class="shop-perk">${item.perk}</div>
+        </div>
+        ${btnHtml}
+      `;
+      shopList.appendChild(row);
+    });
+  }
+
+  shopList.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const id = btn.dataset.id;
+
+    if (act === "buy-weapons") {
+      const it = SHOP_DATA.weapons.find(x => x.id === id);
+      if (it && save.coins >= it.price && !save.owned.includes(id)) {
+        save.coins -= it.price; save.owned.push(id); save.weapon = id; persist(); renderShop();
+      }
+    } else if (act === "equip-weapons") {
+      save.weapon = id; persist(); renderShop();
+    } else if (act === "buy-outfits") {
+      const it = SHOP_DATA.outfits.find(x => x.id === id);
+      if (it && save.coins >= it.price && !save.owned.includes(id)) {
+        save.coins -= it.price; save.owned.push(id); save.outfit = id; persist(); renderShop();
+      }
+    } else if (act === "equip-outfits") {
+      save.outfit = id; persist(); renderShop();
+    } else if (act === "buy-item") {
+      const it = SHOP_DATA.items.find(x => x.id === id);
+      if (it && save.coins >= it.price) {
+        save.coins -= it.price;
+        save.consumables[it.kind] = (save.consumables[it.kind] || 0) + 1;
+        persist(); renderShop();
+      }
+    }
+  });
+
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.addEventListener("click", () => { activeTab = b.dataset.tab; renderShop(); });
+  });
+
+  document.getElementById("playBtn").addEventListener("click", startRun);
+  document.getElementById("retryBtn").addEventListener("click", startRun);
+  document.getElementById("backLobbyBtn").addEventListener("click", () => {
+    endOverlay.classList.add("hidden");
+    lobbyOverlay.classList.remove("hidden");
+    mode = "lobby";
+  });
+  document.getElementById("openShopFromEndBtn").addEventListener("click", () => {
+    endOverlay.classList.add("hidden");
+    lobbyOverlay.classList.remove("hidden");
+    mode = "lobby";
+    renderShop();
+    shopOverlay.classList.remove("hidden");
+  });
+  document.getElementById("lobbyBtn").addEventListener("click", () => {
+    mode = "lobby";
+    lobbyOverlay.classList.remove("hidden");
+  });
+  document.getElementById("openShopBtn").addEventListener("click", () => {
+    renderShop();
+    shopOverlay.classList.remove("hidden");
+  });
+  document.getElementById("closeShopBtn").addEventListener("click", () => {
+    shopOverlay.classList.add("hidden");
+  });
+  document.getElementById("openMapBtn").addEventListener("click", () => {
+    mapOverlay.classList.remove("hidden");
+  });
+  document.getElementById("closeMapBtn").addEventListener("click", () => {
+    mapOverlay.classList.add("hidden");
+  });
+  document.getElementById("soundBtn").addEventListener("click", () => {
+    save.sound = !save.sound;
+    persist();
+  });
+
+  document.getElementById("jumpBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); jumpAction(); });
+  document.getElementById("slashBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); slashAction(); });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); jumpAction(); }
+    if (e.code === "KeyF" || e.code === "ArrowRight") { e.preventDefault(); slashAction(); }
+  });
+
+  syncHud();
+  requestAnimationFrame(update);
+})();
+</script>
+</body>
+</html>
